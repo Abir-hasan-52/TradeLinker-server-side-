@@ -62,12 +62,13 @@ async function run() {
       res.send(result);
     });
     // find products by createdBy
-    app.get("/all-products", async (req, res) => {
+    app.get("/category-products", async (req, res) => {
        const category = req.query.category;
         const query = {};
-        if (category) {
-          query.category = { $regex: new RegExp(category.trim(), "i") }; // case-insensitive
-        }
+         if (category) query.category = { $regex: new RegExp(category.trim(), "i") };
+        // if (category) {
+        //   query.category = { $regex: new RegExp(category.trim(), "i") }; // case-insensitive
+        // }
         const cursor = productsCollection.find(query);
         const result = await cursor.toArray();
         res.send(result);
@@ -78,7 +79,7 @@ async function run() {
       const category = req.query.category;
       const query = {};
       if (createdBy) query.createdBy = createdBy;
-      if (category) query.category = { $regex: new RegExp(category.trim(), "i") }; // case-insensitive
+    //   if (category) query.category = { $regex: new RegExp(category.trim(), "i") }; // case-insensitive
       const cursor = productsCollection.find(query);
       const result = await cursor.toArray();
       res.send(result);
