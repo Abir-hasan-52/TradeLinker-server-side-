@@ -34,12 +34,7 @@ async function run() {
       const result = await cursor.toArray();
       res.send(result);
     });
-    // app.get("/all-products/:id", async (req, res) => {
-    //     const id = req.params.id;
-    //     const query = { _id: new ObjectId(id) };
-    //     const product = await productsCollection.findOne(query);
-    //     res.send(product);
-    // });
+    
     // Add a new product
     app.post("/add-product", async (req, res) => {
       const product = req.body;
@@ -66,10 +61,24 @@ async function run() {
       const result = await productsCollection.updateOne(query, updateDoc, options);
       res.send(result);
     });
+    // find products by createdBy
+    app.get("/all-products", async (req, res) => {
+       const category = req.query.category;
+        const query = {};
+        if (category) {
+          query.category = { $regex: new RegExp(category.trim(), "i") }; // case-insensitive
+        }
+        const cursor = productsCollection.find(query);
+        const result = await cursor.toArray();
+        res.send(result);
+    });
 
     app.get("/my-products", async (req, res) => {
       const createdBy = req.query.createdBy;
-      const query = { createdBy: createdBy };
+      const category = req.query.category;
+      const query = {};
+      if (createdBy) query.createdBy = createdBy;
+      if (category) query.category = { $regex: new RegExp(category.trim(), "i") }; // case-insensitive
       const cursor = productsCollection.find(query);
       const result = await cursor.toArray();
       res.send(result);
