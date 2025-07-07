@@ -46,13 +46,27 @@ async function run() {
       const result = await productsCollection.insertOne(product);
       res.send(result);
     });
-     app.get("/update-products/:id", async (req, res) => {
+     app.get("/all-products/:id", async (req, res) => {
         const id = req.params.id;
         const query = { _id: new ObjectId(id) };
         const product = await productsCollection.findOne(query);
         res.send(product);
     });
-    
+
+
+    // Update a product
+    app.put("/update-product/:id", async (req, res) => {
+      const id = req.params.id;
+      const updatedProduct = req.body;
+      const query = { _id: new ObjectId(id) };
+      const options = { upsert: true };
+      const updateDoc = {
+        $set: updatedProduct,
+      };
+      const result = await productsCollection.updateOne(query, updateDoc, options);
+      res.send(result);
+    });
+
     app.get("/my-products", async (req, res) => {
       const createdBy = req.query.createdBy;
       const query = { createdBy: createdBy };
