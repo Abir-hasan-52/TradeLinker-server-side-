@@ -2,7 +2,7 @@ const express = require("express");
 const cors = require("cors");
 const app = express();
 const post = process.env.PORT || 3000;
-const { MongoClient, ServerApiVersion } = require("mongodb");
+const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
 require("dotenv").config();
 
 //   Middleware
@@ -34,11 +34,25 @@ async function run() {
       const result = await cursor.toArray();
       res.send(result);
     });
+    // app.get("/all-products/:id", async (req, res) => {
+    //     const id = req.params.id;
+    //     const query = { _id: new ObjectId(id) };
+    //     const product = await productsCollection.findOne(query);
+    //     res.send(product);
+    // });
+    // Add a new product
     app.post("/add-product", async (req, res) => {
       const product = req.body;
       const result = await productsCollection.insertOne(product);
       res.send(result);
     });
+     app.get("/update-products/:id", async (req, res) => {
+        const id = req.params.id;
+        const query = { _id: new ObjectId(id) };
+        const product = await productsCollection.findOne(query);
+        res.send(product);
+    });
+    
     app.get("/my-products", async (req, res) => {
       const createdBy = req.query.createdBy;
       const query = { createdBy: createdBy };
