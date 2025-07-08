@@ -28,6 +28,8 @@ async function run() {
       .db("tradeLinkerDB")
       .collection("tradeProducts");
 
+    const cartCollection = client.db("tradeLinkerDB").collection("cart");
+
     // Products API
     app.get("/all-products", async (req, res) => {
       const cursor = productsCollection.find();
@@ -82,7 +84,7 @@ async function run() {
 
         const result = await productsCollection.updateOne(
           { _id: new ObjectId(id) },
-          { $inc: { main_quantity: -quantityToBuy } }  
+          { $inc: { main_quantity: -quantityToBuy } }
         );
 
         res.send(result);
@@ -131,6 +133,46 @@ async function run() {
       const cursor = productsCollection.find(query);
       const result = await cursor.toArray();
       res.send(result);
+    });
+
+    // cart API
+    // Save bought product to cart
+    app.post("/cart", async (req, res) => {
+      const cartItem = req.body; // should include userEmail, productId, quantity, etc.
+      const result = await cartCollection.insertOne(cartItem);
+      res.send(result);
+    });
+
+     
+    // Get cart items for a specific user
+    app.get("/cart", async (req, res) => {
+      const userEmail = req.query.userEmail;
+      const query = { userEmail };
+      const result = await cartCollection.find(query).toArray();
+      res.send(result);
+    });
+    // Delete a cart item
+    app.delete("/cart/:id", async (req, res) => {
+      const id = req.params.id;
+      const query = { _id: new ObjectId(id) };
+      const result = await cartCollection.deleteOne(query);
+      res.send(result);
+    });
+    // increment product quantity in cart
+     
+    app.patch("/increase-quantity/:id", async (req, res) => {
+      const id = req.params.id;
+      const { quantity } = req.body;
+
+      try {
+        const result = await productsCollection.updateOne(
+          { _id: new ObjectId(id) },
+          { $inc: { main_quantity: quantity } }
+        );
+        res.send(result);
+      } catch (error) {
+        res.status(500).send({ error: error.message });
+      }
     });
 
     // Send a ping to confirm a successful connection
