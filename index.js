@@ -47,6 +47,19 @@ const verifyFirebaseToken = async (req, res, next) => {
   }
 };
 
+//
+// const verifyTokenEmail = (req, res, next) => {
+//   const tokenEmail = req.user?.email;
+//   const requestedEmail =
+//     req.query.userEmail || req.query.email || req.body.userEmail;
+
+//   if (!tokenEmail || tokenEmail !== requestedEmail) {
+//     return res.status(403).send({ error: "Forbidden access: email mismatch" });
+//   }
+
+//   next();
+// };
+
 async function run() {
   try {
     // Connect the client to the server	(optional starting in v4.7)
@@ -151,20 +164,25 @@ async function run() {
     });
 
     // get products created by a specific user
-    app.get("/my-products", verifyFirebaseToken, async (req, res) => {
-      const createdBy = req.query.createdBy;
-      if (createdBy !== req.user.email) {
-        return res.status(403).send({ error: "Forbidden access" });
-      }
+    app.get(
+      "/my-products",
+      verifyFirebaseToken,
+       
+      async (req, res) => {
+        const createdBy = req.query.createdBy;
+          if (createdBy !== req.user.email) {
+            return res.status(403).send({ error: "Forbidden access" });
+          }
 
-      console.log("req headers:", req.headers);
-      const query = {};
-      if (createdBy) query.createdBy = createdBy;
-      //   if (category) query.category = { $regex: new RegExp(category.trim(), "i") }; // case-insensitive
-      const cursor = productsCollection.find(query);
-      const result = await cursor.toArray();
-      res.send(result);
-    });
+        console.log("req headers:", req.headers);
+        const query = {};
+        if (createdBy) query.createdBy = createdBy;
+        //   if (category) query.category = { $regex: new RegExp(category.trim(), "i") }; // case-insensitive
+        const cursor = productsCollection.find(query);
+        const result = await cursor.toArray();
+        res.send(result);
+      }
+    );
 
     // cart API
     // Save bought product to cart
@@ -175,16 +193,21 @@ async function run() {
     });
 
     // Get cart items for a specific user
-    app.get("/cart", verifyFirebaseToken, async (req, res) => {
-      const userEmail = req.query.userEmail;
-      
-      if (userEmail !== req.user.email) {
-        return res.status(403).send({ error: "Forbidden access" });
+    app.get(
+      "/cart",
+      verifyFirebaseToken,
+       
+      async (req, res) => {
+        const userEmail = req.query.userEmail;
+
+          if (userEmail !== req.user.email) {
+            return res.status(403).send({ error: "Forbidden access" });
+          }
+        const query = { userEmail };
+        const result = await cartCollection.find(query).toArray();
+        res.send(result);
       }
-      const query = { userEmail };
-      const result = await cartCollection.find(query).toArray();
-      res.send(result);
-    });
+    );
     // Delete a cart item
     app.delete("/cart/:id", async (req, res) => {
       const id = req.params.id;
