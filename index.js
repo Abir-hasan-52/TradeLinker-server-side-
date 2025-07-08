@@ -64,7 +64,32 @@ async function run() {
 
       res.send(product);
     });
-    
+    // Decrease product quantity
+    app.patch("/decrease-quantity/:id", async (req, res) => {
+      const id = req.params.id;
+      const { quantityToBuy } = req.body;
+
+      try {
+        const product = await productsCollection.findOne({
+          _id: new ObjectId(id),
+        });
+
+        if (!product || product.main_quantity < quantityToBuy) {
+          return res.status(400).send({
+            error: "Not enough quantity available",
+          });
+        }
+
+        const result = await productsCollection.updateOne(
+          { _id: new ObjectId(id) },
+          { $inc: { main_quantity: -quantityToBuy } }  
+        );
+
+        res.send(result);
+      } catch (error) {
+        res.status(500).send({ error: error.message });
+      }
+    });
 
     // Update a product
     app.put("/update-product/:id", async (req, res) => {
