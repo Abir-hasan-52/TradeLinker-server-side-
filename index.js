@@ -19,6 +19,33 @@ const client = new MongoClient(uri, {
     deprecationErrors: true,
   },
 });
+// Firebase Admin SDK setup
+const admin = require("firebase-admin");
+
+const serviceAccount = require("./trade-linker-firebase-admin-token.json");
+
+admin.initializeApp({
+  credential: admin.credential.cert(serviceAccount),
+});
+
+const verifyFirebaseToken = async (req, res, next) => {
+  const authHeader = req.headers?.authorization;
+  console.log("authHeader:", authHeader);
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    return res.status(401).send({ error: "Unauthorized access" });
+  }
+  const token = authHeader.split(" ")[1];
+  try {
+    const decoded = await admin.auth().verifyIdToken(token);
+    console.log("Decoded token:", decoded);
+    req.user = decoded;
+
+    next();
+  } catch (error) {
+    console.error("Error verifying token:", error);
+    return res.status(401).send({ error: "Unauthorized access" });
+  }
+};
 
 async function run() {
   try {
@@ -124,9 +151,13 @@ async function run() {
     });
 
     // get products created by a specific user
-    app.get("/my-products", async (req, res) => {
+    app.get("/my-products", verifyFirebaseToken, async (req, res) => {
       const createdBy = req.query.createdBy;
-      const category = req.query.category;
+      if (createdBy !== req.user.email) {
+        return res.status(403).send({ error: "Forbidden access" });
+      }
+
+      console.log("req headers:", req.headers);
       const query = {};
       if (createdBy) query.createdBy = createdBy;
       //   if (category) query.category = { $regex: new RegExp(category.trim(), "i") }; // case-insensitive
@@ -143,10 +174,13 @@ async function run() {
       res.send(result);
     });
 
-     
     // Get cart items for a specific user
-    app.get("/cart", async (req, res) => {
+    app.get("/cart", verifyFirebaseToken, async (req, res) => {
       const userEmail = req.query.userEmail;
+      
+      if (userEmail !== req.user.email) {
+        return res.status(403).send({ error: "Forbidden access" });
+      }
       const query = { userEmail };
       const result = await cartCollection.find(query).toArray();
       res.send(result);
@@ -159,7 +193,7 @@ async function run() {
       res.send(result);
     });
     // increment product quantity in cart
-     
+
     app.patch("/increase-quantity/:id", async (req, res) => {
       const id = req.params.id;
       const { quantity } = req.body;
