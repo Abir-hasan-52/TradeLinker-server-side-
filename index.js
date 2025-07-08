@@ -34,20 +34,37 @@ async function run() {
       const result = await cursor.toArray();
       res.send(result);
     });
-    
+
     // Add a new product
     app.post("/add-product", async (req, res) => {
       const product = req.body;
       const result = await productsCollection.insertOne(product);
       res.send(result);
     });
-     app.get("/all-products/:id", async (req, res) => {
-        const id = req.params.id;
-        const query = { _id: new ObjectId(id) };
-        const product = await productsCollection.findOne(query);
-        res.send(product);
-    });
+    //  app.get("/all-products/:id", async (req, res) => {
+    //     const id = req.params.id;
+    //     const query = { _id: new ObjectId(id) };
+    //     const product = await productsCollection.findOne(query);
+    //     res.send(product);
+    // });
+    app.get("/all-products/:id", async (req, res) => {
+      const id = req.params.id;
 
+      // try both ObjectId and string
+      let product = null;
+      try {
+        product = await productsCollection.findOne({ _id: new ObjectId(id) });
+      } catch (err) {
+        product = await productsCollection.findOne({ _id: id });
+      }
+
+      if (!product) {
+        return res.status(404).send({ message: "Product not found" });
+      }
+
+      res.send(product);
+    });
+    
 
     // Update a product
     app.put("/update-product/:id", async (req, res) => {
@@ -58,28 +75,34 @@ async function run() {
       const updateDoc = {
         $set: updatedProduct,
       };
-      const result = await productsCollection.updateOne(query, updateDoc, options);
+      const result = await productsCollection.updateOne(
+        query,
+        updateDoc,
+        options
+      );
       res.send(result);
     });
-    // find products by createdBy
+    // find products by category
     app.get("/category-products", async (req, res) => {
-       const category = req.query.category;
-        const query = {};
-         if (category) query.category = { $regex: new RegExp(category.trim(), "i") };
-        // if (category) {
-        //   query.category = { $regex: new RegExp(category.trim(), "i") }; // case-insensitive
-        // }
-        const cursor = productsCollection.find(query);
-        const result = await cursor.toArray();
-        res.send(result);
+      const category = req.query.category;
+      const query = {};
+      if (category)
+        query.category = { $regex: new RegExp(category.trim(), "i") };
+      // if (category) {
+      //   query.category = { $regex: new RegExp(category.trim(), "i") }; // case-insensitive
+      // }
+      const cursor = productsCollection.find(query);
+      const result = await cursor.toArray();
+      res.send(result);
     });
 
+    // get products created by a specific user
     app.get("/my-products", async (req, res) => {
       const createdBy = req.query.createdBy;
       const category = req.query.category;
       const query = {};
       if (createdBy) query.createdBy = createdBy;
-    //   if (category) query.category = { $regex: new RegExp(category.trim(), "i") }; // case-insensitive
+      //   if (category) query.category = { $regex: new RegExp(category.trim(), "i") }; // case-insensitive
       const cursor = productsCollection.find(query);
       const result = await cursor.toArray();
       res.send(result);
