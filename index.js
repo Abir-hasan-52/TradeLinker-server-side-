@@ -160,6 +160,36 @@ async function run() {
         res.status(500).send({ error: "Internal Server Error" });
       }
     });
+    // Get discounted products
+    app.get("/discounted", async (req, res) => {
+      try {
+        const discountedProducts = await productsCollection
+          .aggregate([
+            {
+              $match: {
+                discountPrice: { $exists: true, $ne: null },
+              },
+            },
+            {
+              $addFields: {
+                isDiscountValid: { $lt: ["$discountPrice", "$price"] },
+              },
+            },
+            {
+              $match: {
+                isDiscountValid: true,
+              },
+            },
+            { $limit: 8 },
+          ])
+          .toArray();
+
+        res.status(200).send(discountedProducts);
+      } catch (error) {
+        console.error("Error fetching discounted products:", error);
+        res.status(500).send({ error: "Internal Server Error" });
+      }
+    });
 
     // Add a new product
     app.post("/add-product", async (req, res) => {
