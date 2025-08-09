@@ -20,9 +20,18 @@ const client = new MongoClient(uri, {
   },
 });
 // Firebase Admin SDK setup
+// const admin = require('firebase-admin');
+// const decoded= Buffer.from(process.env.FB_SERVICE_KEY,'base64').toString('utf-8');
+// const serviceAccount = JSON.parse(decoded);
+
+// admin.initializeApp({
+//   credential: admin.credential.cert(serviceAccount),
+// });
+// sdk
 const admin = require("firebase-admin");
 
-const serviceAccount = require("./trade-linker-firebase-admin-token.json");
+const decoded = Buffer.from(process.env.FB_SERVICE, "base64").toString("utf-8");
+const serviceAccount = JSON.parse(decoded);
 
 admin.initializeApp({
   credential: admin.credential.cert(serviceAccount),
@@ -63,7 +72,7 @@ const verifyFirebaseToken = async (req, res, next) => {
 async function run() {
   try {
     // Connect the client to the server	(optional starting in v4.7)
-    await client.connect();
+    // await client.connect();
     const productsCollection = client
       .db("tradeLinkerDB")
       .collection("tradeProducts");
@@ -75,6 +84,38 @@ async function run() {
       const cursor = productsCollection.find();
       const result = await cursor.toArray();
       res.send(result);
+    });
+    // Get all products
+    app.get("/products", async (req, res) => {
+      try {
+        const products = await productsCollection.find({}).toArray();
+        res.status(200).send(products);
+      } catch (error) {
+        console.error("Failed to fetch products:", error);
+        res.status(500).send({ error: "Internal Server Error" });
+      }
+    });
+    // GET a single product by ID
+    app.get("/products/:id", async (req, res) => {
+      try {
+        const id = req.params.id;
+        if (!ObjectId.isValid(id)) {
+          return res.status(400).json({ message: "Invalid product ID" });
+        }
+
+        const product = await productsCollection.findOne({
+          _id: new ObjectId(id),
+        });
+
+        if (!product) {
+          return res.status(404).json({ message: "Product not found" });
+        }
+
+        res.status(200).json(product);
+      } catch (error) {
+        console.error("Error fetching product:", error);
+        res.status(500).json({ message: "Server error", error: error.message });
+      }
     });
 
     // Add a new product
@@ -166,13 +207,13 @@ async function run() {
     // get products created by a specific user
     app.get(
       "/my-products",
-      verifyFirebaseToken,
-       
+      verifyFirebaseToken, // Ensure the user is authenticated
+
       async (req, res) => {
         const createdBy = req.query.createdBy;
-          if (createdBy !== req.user.email) {
-            return res.status(403).send({ error: "Forbidden access" });
-          }
+        if (createdBy !== req.user.email) {
+          return res.status(403).send({ error: "Forbidden access" });
+        }
 
         console.log("req headers:", req.headers);
         const query = {};
@@ -193,21 +234,20 @@ async function run() {
     });
 
     // Get cart items for a specific user
-    app.get(
-      "/cart",
-      verifyFirebaseToken,
-       
-      async (req, res) => {
-        const userEmail = req.query.userEmail;
-
-          if (userEmail !== req.user.email) {
-            return res.status(403).send({ error: "Forbidden access" });
-          }
-        const query = { userEmail };
-        const result = await cartCollection.find(query).toArray();
-        res.send(result);
+    //  /cart?userEmail=someone@gmail.com
+    app.get("/cart", async (req, res) => {
+      const userEmail = req.query.userEmail;
+      console.log("userEmail from query:", userEmail);
+      if (!userEmail) {
+        return res
+          .status(400)
+          .send({ error: "userEmail query parameter is required" });
       }
-    );
+      const query = { userEmail };
+      const result = await cartCollection.find(query).toArray();
+      res.send(result);
+    });
+
     // Delete a cart item
     app.delete("/cart/:id", async (req, res) => {
       const id = req.params.id;
@@ -221,22 +261,31 @@ async function run() {
       const id = req.params.id;
       const { quantity } = req.body;
 
+      console.log("PATCH /increase-quantity called with:", id, quantity);
+
+      if (!quantity || typeof quantity !== "number") {
+        return res.status(400).send({ error: "Invalid quantity" });
+      }
+
       try {
         const result = await productsCollection.updateOne(
           { _id: new ObjectId(id) },
           { $inc: { main_quantity: quantity } }
         );
+
+        console.log("Update result:", result);
         res.send(result);
       } catch (error) {
+        console.error("Error in increase-quantity:", error);
         res.status(500).send({ error: error.message });
       }
     });
 
     // Send a ping to confirm a successful connection
-    // await client.db("admin").command({ ping: 1 });
-    // console.log(
-    //   "Pinged your deployment. You successfully connected to MongoDB!"
-    // );
+    await client.db("admin").command({ ping: 1 });
+    console.log(
+      "Pinged your deployment. You successfully connected to MongoDB!"
+    );
   } finally {
     // Ensures that the client will close when you finish/error
     // await client.close();

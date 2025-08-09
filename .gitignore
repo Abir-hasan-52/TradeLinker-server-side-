@@ -1,2 +1,5 @@
 node_modules
 .env
+.vercel
+trade-linker-firebase-admin-token.json
+trade-linker-service-key.json
