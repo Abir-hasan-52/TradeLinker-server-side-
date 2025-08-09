@@ -95,6 +95,22 @@ async function run() {
         res.status(500).send({ error: "Internal Server Error" });
       }
     });
+
+    // GET /new-arrivals
+    app.get("/new-arrivals", async (req, res) => {
+      try {
+        const products = await productsCollection
+          .find()
+          .sort({ createdAt: -1 }) // newest first
+          .limit(8)
+          .toArray();
+        res.json(products);
+      } catch (error) {
+        console.error(error);
+        res.status(500).json({ message: "Failed to fetch new arrivals" });
+      }
+    });
+
     // GET a single product by ID
     app.get("/products/:id", async (req, res) => {
       try {
@@ -115,6 +131,33 @@ async function run() {
       } catch (error) {
         console.error("Error fetching product:", error);
         res.status(500).json({ message: "Server error", error: error.message });
+      }
+    });
+    // Update discount price for a product
+    app.patch("/products/:id/discount", async (req, res) => {
+      const id = req.params.id;
+      const { discountPrice } = req.body;
+
+      if (!discountPrice || discountPrice <= 0) {
+        return res.status(400).send({ error: "Invalid discount price" });
+      }
+
+      try {
+        const result = await productsCollection.updateOne(
+          { _id: new ObjectId(id) },
+          { $set: { discountPrice: discountPrice } }
+        );
+
+        if (result.modifiedCount === 0) {
+          return res
+            .status(404)
+            .send({ error: "Product not found or no change" });
+        }
+
+        res.send({ message: "Discount updated successfully" });
+      } catch (error) {
+        console.error("Error updating discount:", error);
+        res.status(500).send({ error: "Internal Server Error" });
       }
     });
 
