@@ -85,10 +85,32 @@ async function run() {
       const result = await cursor.toArray();
       res.send(result);
     });
-    // Get all products
+    
+
     app.get("/products", async (req, res) => {
       try {
-        const products = await productsCollection.find({}).toArray();
+        const { search, minPrice, maxPrice } = req.query;
+
+        // Build MongoDB query
+        let query = {};
+
+        // Search by product name or brand
+        if (search) {
+          query.$or = [
+            { name: { $regex: search, $options: "i" } },
+            { brand: { $regex: search, $options: "i" } },
+          ];
+        }
+
+        // Filter by price range
+        if (minPrice || maxPrice) {
+          query.price = {};
+          if (minPrice) query.price.$gte = parseFloat(minPrice);
+          if (maxPrice) query.price.$lte = parseFloat(maxPrice);
+        }
+
+        const products = await productsCollection.find(query).toArray();
+
         res.status(200).send(products);
       } catch (error) {
         console.error("Failed to fetch products:", error);
@@ -355,10 +377,10 @@ async function run() {
     });
 
     // Send a ping to confirm a successful connection
-    await client.db("admin").command({ ping: 1 });
-    console.log(
-      "Pinged your deployment. You successfully connected to MongoDB!"
-    );
+    // await client.db("admin").command({ ping: 1 });
+    // console.log(
+    //   "Pinged your deployment. You successfully connected to MongoDB!"
+    // );
   } finally {
     // Ensures that the client will close when you finish/error
     // await client.close();
